@@ -7,8 +7,8 @@ import { useTournament } from "@/lib/store";
 import { MatchCard } from "@/components/MatchCard";
 import { SortingAnimation } from "@/components/SortingAnimation";
 import { useAudioController } from "@/hooks/useAudioController";
-import { HoverInfoCard } from "@/components/HoverInfoCard";
 import { SaveMenu } from "@/components/SaveMenu";
+import { VsBadge, MatchProgress } from "@/components/Arena";
 import { Character } from "@/lib/types";
 
 export default function TournamentPage() {
@@ -60,14 +60,53 @@ export default function TournamentPage() {
   }, [isComplete, router]);
 
   const currentRound = rounds[currentRoundIndex];
-  const currentMatch = useMemo(() => getCurrentMatch(), [getCurrentMatch, rounds, currentRoundIndex, currentMatchIndex]);
+  const currentMatch = useMemo(() => getCurrentMatch(), [getCurrentMatch]);
 
+  // Bind the vote to this match's id: clicks from a card that is still
+  // animating out (or a double-click) are ignored by the store.
+  const currentMatchId = currentMatch?.match.id;
   const handleVote = useCallback(
     (winner: Character) => {
-      voteWinner(winner);
+      if (!currentMatchId) return;
+      // The voted card unmounts without firing onHoverEnd, so stop its music
+      // and clear the hover card here before moving to the next match.
+      if (hoveredCharacter) {
+        if (hoveredCharacter.music) pauseAudio(String(hoveredCharacter.id));
+        setHoveredCharacter(null);
+      }
+      voteWinner(winner, currentMatchId);
     },
-    [voteWinner]
+    [voteWinner, currentMatchId, hoveredCharacter, pauseAudio]
   );
+
+  // Keyboard voting: ←/A/1 picks the left contender, →/D/2 the right one;
+  // Enter/Space continues a bye. Ignored while typing or with a dialog open.
+  useEffect(() => {
+    if (isSorting || showSaveMenu || !currentMatch) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (t?.closest("[role=dialog], [data-appearance-menu]")) return;
+      const { character1, character2 } = currentMatch.match;
+      const key = e.key.toLowerCase();
+      let pick: Character | null = null;
+      if (!character2) {
+        // Let a focused button handle its own Enter/Space
+        if ((key === "enter" || key === " ") && t?.tagName !== "BUTTON") pick = character1;
+      } else if (key === "arrowleft" || key === "a" || key === "1") {
+        pick = character1;
+      } else if (key === "arrowright" || key === "d" || key === "2") {
+        pick = character2;
+      }
+      if (pick) {
+        e.preventDefault();
+        handleVote(pick);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isSorting, showSaveMenu, currentMatch, handleVote]);
 
   const handleHoverStart = useCallback(
     (character: Character) => {
@@ -104,7 +143,7 @@ export default function TournamentPage() {
   if (roster.length < 2) return null;
 
   return (
-    <main className="min-h-screen bg-[#09090b]">
+    <main className="min-h-screen bg-background">
       {/* Sorting Animation Overlay */}
       <AnimatePresence>
         {isSorting && currentRound && (
@@ -118,7 +157,7 @@ export default function TournamentPage() {
 
       {/* Match UI */}
       {!isSorting && currentMatch && (
-        <div className="flex min-h-screen flex-col">
+        <div className="flex h-dvh flex-col">
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3 md:px-6">
             <div>
@@ -131,6 +170,10 @@ export default function TournamentPage() {
               <p className="text-[10px] uppercase tracking-widest text-zinc-600">
                 Match {currentMatchIndex + 1} of{" "}
                 {currentRound?.matches.length ?? 0}
+                <span className="hidden md:inline">
+                  {" · "}
+                  {currentMatch.match.character2 ? "← → to vote" : "Enter to continue"}
+                </span>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +204,7 @@ export default function TournamentPage() {
                 <p className="text-[10px] uppercase tracking-widest text-zinc-600">
                   {roster.length} characters
                 </p>
-                <p className="text-xs font-medium text-[#d4a853]">
+                <p className="text-xs font-medium text-accent">
                   Round {currentRoundIndex + 1}
                 </p>
               </div>
@@ -169,7 +212,7 @@ export default function TournamentPage() {
           </div>
 
           {/* Split Screen Match — side-by-side on md+, stacked on mobile */}
-          <div className="relative flex flex-1 flex-col overflow-hidden md:flex-row">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
             {currentMatch.match.character2 ? (
               <>
                 {/* Top/Left character */}
@@ -181,6 +224,7 @@ export default function TournamentPage() {
                     onHoverStart={handleHoverStart}
                     onHoverEnd={handleHoverEnd}
                     side="left"
+                    roundName={currentMatch.round.name}
                     isHovered={hoveredCharacter?.id === currentMatch.match.character1.id}
                     isOtherHovered={hoveredCharacter?.id === currentMatch.match.character2?.id}
                     musicEnabled={musicEnabled}
@@ -189,26 +233,9 @@ export default function TournamentPage() {
                   />
                 </AnimatePresence>
 
-                {/* VS circle — centered on the seam */}
+                {/* VS mark — centered on the seam */}
                 <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                  <motion.div
-                    className="flex h-12 w-12 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/90 backdrop-blur-md md:h-14 md:w-14"
-                    initial={{ scale: 0, rotate: -180 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 500,
-                      damping: 15,
-                      delay: 0.3,
-                    }}
-                  >
-                    <span
-                      className="text-xs font-semibold uppercase tracking-widest text-zinc-400 md:text-sm"
-                      style={{ fontFamily: "var(--font-sans)" }}
-                    >
-                      VS
-                    </span>
-                  </motion.div>
+                  <VsBadge key={currentMatch.match.id} />
                 </div>
 
                 {/* Bottom/Right character */}
@@ -220,6 +247,7 @@ export default function TournamentPage() {
                     onHoverStart={handleHoverStart}
                     onHoverEnd={handleHoverEnd}
                     side="right"
+                    roundName={currentMatch.round.name}
                     isHovered={hoveredCharacter?.id === currentMatch.match.character2.id}
                     isOtherHovered={hoveredCharacter?.id === currentMatch.match.character1.id}
                     musicEnabled={musicEnabled}
@@ -227,9 +255,6 @@ export default function TournamentPage() {
                     pauseAudio={pauseAudio}
                   />
                 </AnimatePresence>
-
-                {/* Hover info card — bottom center, description only */}
-                <HoverInfoCard character={hoveredCharacter} />
               </>
             ) : (
               /* Bye round */
@@ -250,10 +275,11 @@ export default function TournamentPage() {
                   </p>
                   <button
                     onClick={() => handleVote(currentMatch.match.character1)}
-                    className="mt-6 rounded-lg bg-[#d4a853] px-8 py-3 text-sm font-semibold uppercase tracking-wider text-zinc-950 hover:bg-[#e0b560]"
+                    className="mt-6 rounded-lg bg-accent px-8 py-3 text-sm font-semibold uppercase tracking-wider text-accent-ink hover:bg-accent-hover"
                   >
                     Continue
                   </button>
+                  <p className="mt-3 hidden text-[11px] text-zinc-600 md:block">or press Enter</p>
                 </motion.div>
               </div>
             )}
@@ -261,20 +287,10 @@ export default function TournamentPage() {
 
           {/* Progress indicator */}
           <div className="border-t border-zinc-800/80 px-6 py-3">
-            <div className="mx-auto flex max-w-md items-center gap-1">
-              {currentRound?.matches.map((_, i) => (
-                <div
-                  key={i}
-                  className={`h-px flex-1 rounded-full transition-colors ${
-                    i < currentMatchIndex
-                      ? "bg-zinc-500"
-                      : i === currentMatchIndex
-                      ? "bg-[#d4a853]"
-                      : "bg-zinc-800"
-                  }`}
-                />
-              ))}
-            </div>
+            <MatchProgress
+              total={currentRound?.matches.length ?? 1}
+              current={currentMatchIndex}
+            />
           </div>
         </div>
       )}

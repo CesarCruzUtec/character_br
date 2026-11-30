@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RosterSchema } from "@/lib/types";
 
+const PASTEBIN_ID = /^[a-zA-Z0-9]{1,32}$/;
+
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const id = searchParams.get("id");
+  const id = request.nextUrl.searchParams.get("id")?.trim();
 
   if (!id) {
     return NextResponse.json(
@@ -12,23 +13,19 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Sanitize the ID to prevent SSRF
-  const sanitizedId = id.replace(/[^a-zA-Z0-9]/g, "");
-  if (sanitizedId.length === 0) {
+  // Reject (rather than silently rewrite) anything that isn't a plain Pastebin ID
+  if (!PASTEBIN_ID.test(id)) {
     return NextResponse.json(
-      { error: "Invalid Pastebin ID" },
+      { error: "Invalid Pastebin ID — use only the letters and numbers after pastebin.com/" },
       { status: 400 }
     );
   }
 
   try {
-    const response = await fetch(
-      `https://pastebin.com/raw/${sanitizedId}`,
-      {
-        next: { revalidate: 0 },
-        signal: AbortSignal.timeout(10000),
-      }
-    );
+    const response = await fetch(`https://pastebin.com/raw/${id}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
 
     if (!response.ok) {
       return NextResponse.json(
@@ -49,7 +46,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Validate with Zod
     const result = RosterSchema.safeParse(data);
 
     if (!result.success) {
@@ -66,11 +62,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(result.data);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unknown error occurred";
+    // Log details server-side; don't leak internal errors to the client
+    console.error("fetch-roster failed:", error);
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
     return NextResponse.json(
-      { error: `Failed to fetch roster: ${message}` },
-      { status: 500 }
+      { error: timedOut ? "Pastebin took too long to respond" : "Failed to fetch roster" },
+      { status: timedOut ? 504 : 500 }
     );
   }
 }

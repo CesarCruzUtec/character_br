@@ -97,7 +97,7 @@ export default function HomePage() {
   );
 
   return (
-    <main className="flex min-h-screen bg-[#09090b] px-4 py-8">
+    <main className="flex min-h-screen bg-background px-4 py-8">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 lg:flex-row">
         {/* Left panel: main content */}
         <motion.div
@@ -118,7 +118,7 @@ export default function HomePage() {
               style={{ fontFamily: "var(--font-display)" }}
             >
               BATTLE
-              <span className="block text-[#d4a853]">ROYALE</span>
+              <span className="block text-accent">ROYALE</span>
             </h1>
             <p className="mt-4 text-sm tracking-widest uppercase text-zinc-500">
               The ultimate character tournament
@@ -142,7 +142,7 @@ export default function HomePage() {
                 onChange={(e) => setPastebinId(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="e.g. abc123XYZ"
-                className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-white placeholder-zinc-600 outline-none transition-all focus:border-[#d4a853]/50 focus:ring-1 focus:ring-[#d4a853]/30"
+                className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-white placeholder-zinc-600 outline-none transition-all focus:border-accent/50 focus:ring-1 focus:ring-accent/30"
                 disabled={isLoading}
               />
               <button
@@ -151,8 +151,8 @@ export default function HomePage() {
                 title={isFav ? "Remove from favorites" : "Add to favorites"}
                 className={`shrink-0 rounded-lg border px-3 py-3 text-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
                   isFav
-                    ? "border-[#d4a853] bg-[#d4a853]/10 text-[#d4a853]"
-                    : "border-zinc-700 text-zinc-500 hover:border-[#d4a853]/50 hover:text-[#d4a853]"
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-zinc-700 text-zinc-500 hover:border-accent/50 hover:text-accent"
                 }`}
               >
                 {isFav ? "★" : "☆"}
@@ -184,7 +184,7 @@ export default function HomePage() {
             <motion.button
               onClick={handleStart}
               disabled={isLoading || !pastebinId.trim()}
-              className="mt-4 w-full rounded-lg bg-[#d4a853] py-3 text-sm font-semibold uppercase tracking-wider text-zinc-950 transition-all hover:bg-[#e0b560] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-[#d4a853]"
+              className="mt-4 w-full rounded-lg bg-accent py-3 text-sm font-semibold uppercase tracking-wider text-accent-ink transition-all hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-accent"
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
             >
@@ -214,7 +214,7 @@ export default function HomePage() {
                   loadAutosave();
                   router.push("/tournament");
                 }}
-                className="mt-2 w-full rounded-lg border border-[#d4a853]/30 bg-zinc-900 py-3 text-sm font-medium text-[#d4a853] transition-all hover:bg-zinc-800"
+                className="mt-2 w-full rounded-lg border border-accent/30 bg-zinc-900 py-3 text-sm font-medium text-accent transition-all hover:bg-zinc-800"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.4 }}
@@ -231,7 +231,7 @@ export default function HomePage() {
 
             <motion.button
               onClick={() => router.push("/creator")}
-              className="mt-3 w-full rounded-lg border border-zinc-700 py-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400 transition-all hover:border-[#d4a853]/50 hover:text-[#d4a853]"
+              className="mt-3 w-full rounded-lg border border-zinc-700 py-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400 transition-all hover:border-accent/50 hover:text-accent"
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
             >
@@ -253,11 +253,10 @@ export default function HomePage() {
               <li>Vote on matchups until a champion emerges</li>
             </ol>
             <p className="mt-3 text-xs text-zinc-600">
-              Expected JSON: Array of objects with <code className="text-[#d4a853]">id</code>,{" "}
-              <code className="text-[#d4a853]">name</code>,{" "}
-              <code className="text-[#d4a853]">description</code>,{" "}
-              <code className="text-[#d4a853]">images</code> (array of URLs), and optional{" "}
-              <code className="text-[#d4a853]">music</code> (URL).
+              Expected JSON: Array of objects with <code className="text-accent">id</code>,{" "}
+              <code className="text-accent">name</code>,{" "}
+              <code className="text-accent">images</code> (array of URLs), and optional{" "}
+              <code className="text-accent">music</code> (URL).
             </p>
           </motion.div>
         </motion.div>
@@ -293,7 +292,7 @@ export default function HomePage() {
                       onClick={() => handleSelectFavorite(fav.id)}
                       className="group flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-zinc-800/50"
                     >
-                      <span className="text-[#d4a853] text-xs">★</span>
+                      <span className="text-accent text-xs">★</span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-white truncate">{fav.name}</p>
                         <p className="text-xs text-zinc-600 truncate font-mono">{fav.id}</p>

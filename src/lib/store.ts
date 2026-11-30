@@ -1,21 +1,9 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Character, Round } from "./types";
+import { Character, Match, Round, SaveSlot } from "./types";
 
-export interface SaveSlot {
-  id: string;
-  name: string;
-  pastebinId: string;
-  savedAt: number;
-  roster: Character[];
-  rounds: Round[];
-  currentRoundIndex: number;
-  currentMatchIndex: number;
-  isComplete: boolean;
-  winner: Character | null;
-  losersByRound: [string, Character[]][];
-}
+export type { SaveSlot };
 
 export interface TournamentStore {
   roster: Character[];
@@ -28,14 +16,14 @@ export interface TournamentStore {
   // Actions
   setRoster: (roster: Character[]) => void;
   startTournament: () => void;
-  voteWinner: (winner: Character) => void;
+  /**
+   * Record a vote for the given match. Ignored unless `matchId` is the
+   * current match and `winner` is one of its participants, so stale or
+   * repeated clicks can't skip matches.
+   */
+  voteWinner: (winner: Character, matchId: string) => void;
   resetTournament: () => void;
-  advanceToNextMatch: () => void;
-  advanceToNextRound: () => void;
-  getCurrentMatch: () => {
-    match: Round["matches"][0];
-    round: Round;
-  } | null;
+  getCurrentMatch: () => { match: Match; round: Round } | null;
   isSorting: boolean;
   setIsSorting: (v: boolean) => void;
   isHydrated: boolean;

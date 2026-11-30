@@ -7,7 +7,7 @@ import { BracketSummary } from "@/components/BracketSummary";
 
 export default function SummaryPage() {
   const router = useRouter();
-  const { winner, losersByRound, isComplete, resetTournament, isHydrated } =
+  const { winner, rounds, losersByRound, isComplete, resetTournament, isHydrated } =
     useTournament();
 
   useEffect(() => {
@@ -20,9 +20,10 @@ export default function SummaryPage() {
   if (!winner) return null;
 
   return (
-    <main className="min-h-screen bg-[#09090b]">
+    <main className="min-h-screen bg-background">
       <BracketSummary
         winner={winner}
+        rounds={rounds}
         losersByRound={losersByRound}
         onPlayAgain={() => {
           resetTournament();

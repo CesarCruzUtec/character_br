@@ -5,13 +5,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useTournament } from "@/lib/store";
 import { extractYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
+import { RosterSchema } from "@/lib/types";
 
 // ── Types ────────────────────────────────────────────────────────────
 
 interface CharacterForm {
   tempId: string;
   name: string;
-  description: string;
   images: string[];
   music: string;
 }
@@ -20,7 +20,6 @@ function createEmptyCard(): CharacterForm {
   return {
     tempId: crypto.randomUUID(),
     name: "",
-    description: "",
     images: [""],
     music: "",
   };
@@ -28,10 +27,30 @@ function createEmptyCard(): CharacterForm {
 
 function nameToId(name: string): string {
   return name
+    .normalize("NFKC")
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, "_")
+    // Keep letters/digits from any script (e.g. Japanese names) instead of dropping them
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
     .replace(/^_|_$/g, "");
+}
+
+/**
+ * Assigns a unique id to every named card: slug of the name, falling back to
+ * `character_N` when the slug is empty, with `_2`, `_3`… on collisions.
+ */
+function assignIds(cards: CharacterForm[]): Map<string, string> {
+  const ids = new Map<string, string>();
+  const used = new Set<string>();
+  cards.forEach((c, i) => {
+    if (!c.name.trim()) return;
+    const base = nameToId(c.name) || `character_${i + 1}`;
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
+    used.add(id);
+    ids.set(c.tempId, id);
+  });
+  return ids;
 }
 
 // ── Hover Preview Components ─────────────────────────────────────────
@@ -137,11 +156,13 @@ function MusicPreview({ url, children }: { url: string; children: React.ReactNod
 
 function CharacterCard({
   card,
+  cardId,
   index,
   onChange,
   onDelete,
 }: {
   card: CharacterForm;
+  cardId?: string;
   index: number;
   onChange: (index: number, updated: CharacterForm) => void;
   onDelete: (index: number) => void;
@@ -192,23 +213,11 @@ function CharacterCard({
           value={card.name}
           onChange={(e) => updateField("name", e.target.value)}
           placeholder="Character name"
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-600 outline-none focus:border-[#d4a853]/50 focus:ring-1 focus:ring-[#d4a853]/30"
+          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-600 outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30"
         />
-        {card.name && (
-          <p className="mt-1 text-xs text-zinc-600">ID: {nameToId(card.name)}</p>
+        {cardId && (
+          <p className="mt-1 text-xs text-zinc-600">ID: {cardId}</p>
         )}
-      </div>
-
-      {/* Description */}
-      <div className="mb-3">
-        <label className="mb-1 block text-xs text-zinc-400">Description</label>
-        <textarea
-          value={card.description}
-          onChange={(e) => updateField("description", e.target.value)}
-          placeholder="Short description"
-          rows={2}
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-600 outline-none resize-none focus:border-[#d4a853]/50 focus:ring-1 focus:ring-[#d4a853]/30"
-        />
       </div>
 
       {/* Images */}
@@ -226,7 +235,7 @@ function CharacterCard({
               value={img}
               onChange={(e) => updateImage(imgIdx, e.target.value)}
               placeholder="https://example.com/image.png"
-              className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-[#d4a853]/50 focus:ring-1 focus:ring-[#d4a853]/30"
+              className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30"
             />
             <button
               onClick={() => removeImage(imgIdx)}
@@ -239,7 +248,7 @@ function CharacterCard({
         ))}
         <button
           onClick={addImage}
-          className="text-xs text-[#d4a853] hover:text-[#e0b560] transition-colors"
+          className="text-xs text-accent hover:text-accent-hover transition-colors"
         >
           + Add image
         </button>
@@ -254,7 +263,7 @@ function CharacterCard({
             value={card.music}
             onChange={(e) => updateField("music", e.target.value)}
             placeholder="https://youtube.com/watch?v=... or audio file URL"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-[#d4a853]/50 focus:ring-1 focus:ring-[#d4a853]/30"
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30"
           />
         </MusicPreview>
       </div>
@@ -288,18 +297,19 @@ export default function CreatorPage() {
 
   // ── JSON generation ──────────────────────────────────────────────
 
+  const cardIds = useMemo(() => assignIds(cards), [cards]);
+
   const jsonOutput = useMemo(() => {
     const roster = cards
       .filter((c) => c.name.trim())
       .map((c) => ({
-        id: nameToId(c.name),
+        id: cardIds.get(c.tempId)!,
         name: c.name.trim(),
-        description: c.description.trim(),
         images: c.images.map((s) => s.trim()).filter(Boolean),
         ...(c.music.trim() ? { music: c.music.trim() } : {}),
       }));
     return JSON.stringify(roster, null, 2);
-  }, [cards]);
+  }, [cards, cardIds]);
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(jsonOutput);
@@ -325,7 +335,6 @@ export default function CreatorPage() {
           const loaded: CharacterForm[] = parsed.map((item: Record<string, unknown>) => ({
             tempId: crypto.randomUUID(),
             name: String(item.name ?? ""),
-            description: String(item.description ?? ""),
             images: Array.isArray(item.images) ? item.images.map(String) : [""],
             music: typeof item.music === "string" ? item.music : "",
           }));
@@ -353,7 +362,17 @@ export default function CreatorPage() {
         setUploadError("Need at least 2 characters with names to start a tournament");
         return;
       }
-      setRoster(parsed);
+      // Same validation the Pastebin loader uses (valid image URLs, unique ids, …)
+      const result = RosterSchema.safeParse(parsed);
+      if (!result.success) {
+        const issue = result.error.issues[0];
+        const idx = typeof issue.path[0] === "number" ? issue.path[0] : null;
+        const who = idx !== null ? `"${parsed[idx]?.name}"` : "Roster";
+        setUploadError(`${who}: ${issue.path.slice(1).join(".") || "roster"} — ${issue.message}`);
+        return;
+      }
+      setUploadError(null);
+      setRoster(result.data);
       setCurrentPastebinId("");
       router.push("/tournament");
     } catch {
@@ -364,9 +383,9 @@ export default function CreatorPage() {
   // ── Render ───────────────────────────────────────────────────────
 
   return (
-    <main className="min-h-screen bg-[#09090b]">
+    <main className="min-h-screen bg-background">
       {/* Header */}
-      <div className="sticky top-0 z-30 border-b border-zinc-800 bg-[#09090b]/90 backdrop-blur-sm">
+      <div className="sticky top-0 z-30 border-b border-zinc-800 bg-background/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-4">
             <button
@@ -379,7 +398,7 @@ export default function CreatorPage() {
               className="text-xl tracking-wider text-white"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              ROSTER <span className="text-[#d4a853]">CREATOR</span>
+              ROSTER <span className="text-accent">CREATOR</span>
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -398,7 +417,7 @@ export default function CreatorPage() {
             </button>
             <button
               onClick={handleStartTournament}
-              className="rounded-lg bg-[#d4a853] px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-950 hover:bg-[#e0b560] transition-colors"
+              className="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-accent-ink hover:bg-accent-hover transition-colors"
             >
               Start Tournament
             </button>
@@ -429,6 +448,7 @@ export default function CreatorPage() {
               <CharacterCard
                 key={card.tempId}
                 card={card}
+                cardId={cardIds.get(card.tempId)}
                 index={index}
                 onChange={handleCardChange}
                 onDelete={handleDelete}
@@ -438,7 +458,7 @@ export default function CreatorPage() {
 
           <motion.button
             onClick={handleAddCard}
-            className="w-full rounded-xl border-2 border-dashed border-zinc-700 py-4 text-sm text-zinc-500 hover:border-[#d4a853]/50 hover:text-[#d4a853] transition-colors"
+            className="w-full rounded-xl border-2 border-dashed border-zinc-700 py-4 text-sm text-zinc-500 hover:border-accent/50 hover:text-accent transition-colors"
             whileHover={{ scale: 1.005 }}
             whileTap={{ scale: 0.995 }}
           >

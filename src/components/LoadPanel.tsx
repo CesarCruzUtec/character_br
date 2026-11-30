@@ -120,8 +120,8 @@ export function LoadPanel() {
               <div className="max-h-80 space-y-4 overflow-y-auto">
                 {/* Autosave slot */}
                 {autosave && (
-                  <div className="rounded-md border border-[#d4a853]/30 bg-zinc-900 p-3">
-                    <p className="mb-2 text-[10px] uppercase tracking-widest text-[#d4a853]">
+                  <div className="rounded-md border border-accent/30 bg-zinc-900 p-3">
+                    <p className="mb-2 text-[10px] uppercase tracking-widest text-accent">
                       Autosave
                     </p>
                     <div className="flex items-center gap-3">
@@ -136,7 +136,7 @@ export function LoadPanel() {
                       </div>
                       <button
                         onClick={() => handleLoad(autosave)}
-                        className="shrink-0 rounded-md bg-[#d4a853] px-3 py-1.5 text-xs font-medium text-black transition-colors hover:bg-[#e0b560]"
+                        className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
                       >
                         Load
                       </button>

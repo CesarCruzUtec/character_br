@@ -1,23 +1,31 @@
+import { z } from "zod";
+import { storageGet, storageSet } from "./saves";
+
 const STORAGE_KEY = "tournament_favorites";
 
-export interface FavoriteEntry {
-  id: string; // pastebin ID
-  name: string; // user-given label or auto-generated
-  addedAt: number;
-}
+const FavoriteEntrySchema = z.object({
+  id: z.string(), // pastebin ID
+  name: z.string(), // user-given label or auto-generated
+  addedAt: z.number(),
+});
+
+export type FavoriteEntry = z.infer<typeof FavoriteEntrySchema>;
 
 function load(): FavoriteEntry[] {
-  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const data = JSON.parse(storageGet(STORAGE_KEY) ?? "[]");
+    if (!Array.isArray(data)) return [];
+    return data.flatMap((item) => {
+      const r = FavoriteEntrySchema.safeParse(item);
+      return r.success ? [r.data] : [];
+    });
   } catch {
     return [];
   }
 }
 
 function save(favs: FavoriteEntry[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(favs));
+  storageSet(STORAGE_KEY, JSON.stringify(favs));
 }
 
 export function getFavorites(): FavoriteEntry[] {

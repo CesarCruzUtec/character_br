@@ -1,3 +1,11 @@
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+]);
+
 /**
  * Extracts a YouTube video ID from various URL formats.
  * Supports:
@@ -5,37 +13,31 @@
  *   https://youtu.be/VIDEO_ID
  *   https://www.youtube.com/embed/VIDEO_ID
  *   https://www.youtube.com/v/VIDEO_ID
+ *   https://www.youtube.com/shorts/VIDEO_ID
  *   https://music.youtube.com/watch?v=VIDEO_ID
  *   https://m.youtube.com/watch?v=VIDEO_ID
  */
 export function extractYouTubeVideoId(url: string): string | null {
+  let parsed: URL;
   try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.replace("www.", "").replace("m.", "");
-
-    // youtu.be/VIDEO_ID
-    if (host === "youtu.be") {
-      const id = parsed.pathname.slice(1).split("/")[0];
-      return id.length > 0 ? id : null;
-    }
-
-    // youtube.com or music.youtube.com
-    if (host === "youtube.com" || host === "music.youtube.com") {
-      // /watch?v=VIDEO_ID
-      const vParam = parsed.searchParams.get("v");
-      if (vParam) return vParam;
-
-      // /embed/VIDEO_ID or /v/VIDEO_ID
-      const segments = parsed.pathname.split("/").filter(Boolean);
-      if (segments[0] === "embed" || segments[0] === "v") {
-        return segments[1] || null;
-      }
-    }
-
-    return null;
+    parsed = new URL(url);
   } catch {
     return null;
   }
+  const host = parsed.hostname.toLowerCase();
+  let id: string | null | undefined = null;
+
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    id = parsed.pathname.split("/").filter(Boolean)[0];
+  } else if (YOUTUBE_HOSTS.has(host)) {
+    id = parsed.searchParams.get("v");
+    if (!id) {
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      if (["embed", "v", "shorts"].includes(segments[0])) id = segments[1];
+    }
+  }
+
+  return id && VIDEO_ID.test(id) ? id : null;
 }
 
 /**
